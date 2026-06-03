@@ -1,0 +1,32 @@
+# Stage 2: Age Group Classification (8 classes) on UTKFace + APPA-REAL
+dataset:
+  root_dir: "c:/Users/LENOVO/Downloads/archive/utkface_aligned_cropped"   # UTKFace (23k images, better class balance)
+  is_preprocessed: true
+  align_on_the_fly: false
+  image_size: 112                          # Locked at 112 for ArcFace
+  score_threshold: 0.5
+  split_ratios: [0.8, 0.1, 0.1]
+  seed: 42
+
+model:
+  backbone_name: "arcface"                 # iResNet50 ArcFace backbone
+  pretrained: true                         # Load ArcFace face-recognition weights
+  pretrained_checkpoint: ""               # Train head from scratch (new 8-class output)
+  dropout_prob: 0.5
+
+train:
+  loss_type: "classification"              # CrossEntropyLoss (replaces LDL/regression)
+  num_classes: 8                           # 8 age groups
+  lr: 0.0001                               # Standard fine-tune LR
+  weight_decay: 0.0001
+  label_smoothing: 0.1                     # Prevents overconfident predictions
+  warmup_epochs: 2
+  max_epochs: 30
+  batch_size: 32
+  accumulation_steps: 2
+  patience: 8
+  grad_clip_norm: 1.0
+  mixed_precision: true
+  device: "cuda"
+  checkpoint_dir: "checkpoints/stage2_classification"
+  tensorboard_log_dir: "runs/stage2_classification"

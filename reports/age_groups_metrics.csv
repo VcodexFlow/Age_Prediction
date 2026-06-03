@@ -1,0 +1,9 @@
+Age Group,Sample Count,Top-1 Accuracy,Adjacent Accuracy
+Child (0-12),747,96.79%,98.66%
+Teen (13-17),204,65.69%,92.16%
+Young Adult (18-25),578,62.28%,97.40%
+Adult (26-35),1123,76.49%,97.86%
+Middle Age (36-45),504,53.77%,96.63%
+Mature (46-55),368,60.87%,89.95%
+Senior (56-65),284,60.21%,88.73%
+Elderly (66+),297,84.51%,93.60%

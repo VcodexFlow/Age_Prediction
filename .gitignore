@@ -1,0 +1,36 @@
+# Python cache
+**/__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.pytest_cache/
+.ipynb_checkpoints/
+
+# Virtual environment
+env/
+venv/
+.env
+.venv
+
+# Datasets
+data/
+*.zip
+*.tar.gz
+*.tgz
+
+# Checkpoints and large weights
+checkpoints/
+
+# Tensorboard runs
+runs/
+
+# Large prediction tables (keep reports text and group metrics in repo)
+reports/predictions.csv
+
+# IDE and System files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini
+*.log

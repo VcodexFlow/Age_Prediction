@@ -1,0 +1,9 @@
+torch
+albumentations
+opencv-python
+pyyaml
+numpy
+pandas
+tqdm
+tensorboard
+retinaface
