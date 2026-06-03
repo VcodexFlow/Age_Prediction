@@ -84,13 +84,22 @@ Age Prediction/
 pip install -r requirements.txt
 ```
 
-### 2. Prepare datasets
+### 2. Download Pre-trained Weights
+Since the model weight files are too large for Git, the pre-trained classification weights are hosted as a release asset. 
+* Download [best_model.pth](https://github.com/VcodexFlow/Age_Prediction/releases/download/v1.0.0/best_model.pth) from the **GitHub Releases** page.
+* Create the checkpoints folder locally and place the downloaded file inside it:
+```bash
+mkdir -p checkpoints/stage2_classification
+# Move the downloaded best_model.pth to checkpoints/stage2_classification/best_model.pth
+```
+
+### 3. Prepare datasets
 Before training, place the dataset inside a directory (e.g. `data/utkface_aligned_cropped/`). You can optionally run the preprocessing script offline to pre-align and crop faces to accelerate training speeds up to 10x:
 ```bash
 python age_model/preprocess.py --input_dir path/to/raw/images --output_dir data/utkface_aligned_cropped --image_size 112
 ```
 
-### 3. Setup Config
+### 4. Setup Config
 Edit [age_model/configs/stage2_utkface.yaml](file:///d:/Azoca/Computer%20Vision%20Models/Age%20Prediction/age_model/configs/stage2_utkface.yaml) to point to your data directory:
 ```yaml
 dataset:
