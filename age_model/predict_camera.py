@@ -13,21 +13,28 @@ from age_model.datasets.processing import FaceAligner, RetinaFaceDetector
 from age_model.age_groups import class_to_label, NUM_AGE_CLASSES
 
 def parse_args():
-    parser = argparse.ArgumentParser(description="Real-time camera age prediction demo.")
+    parser = argparse.ArgumentParser(description="Real-time camera and video joint age and gender prediction demo.")
     parser.add_argument("--config", type=str, default="age_model/configs/stage2_utkface.yaml",
                         help="Path to YAML configuration file.")
     parser.add_argument("--checkpoint", type=str, default="checkpoints/stage2_classification/best_model.pth",
                         help="Path to trained checkpoint file (.pth).")
-    parser.add_argument("--camera_id", type=int, default=0,
-                        help="Index of the camera device to use (default: 0).")
+    parser.add_argument("--input", type=str, default="0",
+                        help="Index of the camera device or path to a video file (default: '0').")
     parser.add_argument("--skip_frames", type=int, default=2,
                         help="Inference skip frame interval. Higher values increase UI frame rate (default: 2).")
     parser.add_argument("--score_threshold", type=float, default=0.5,
                         help="Confidence threshold for face detection (default: 0.5).")
     parser.add_argument("--width", type=int, default=None,
-                        help="Requested camera frame width (optional).")
+                        help="Requested frame width (optional).")
     parser.add_argument("--height", type=int, default=None,
-                        help="Requested camera frame height (optional).")
+                        help="Requested frame height (optional).")
+    parser.add_argument("--gender_model", type=str, default="Gender_Detection/gender_deploy.prototxt",
+                        help="Path to gender Caffe prototxt file.")
+    parser.add_argument("--gender_weights", type=str, default="Gender_Detection/gender_net.caffemodel",
+                        help="Path to gender Caffe weights file.")
+    parser.add_argument("--disable_gender", action="store_true", help="Disable gender prediction.")
+    parser.add_argument("--output_video", type=str, default=None,
+                        help="Path to save the annotated output video file (optional).")
     return parser.parse_args()
 
 
@@ -122,60 +129,88 @@ def main():
         ToTensorV2()
     ])
 
-    # 4. Setup Camera Capture
-    print(f"Opening camera {args.camera_id}...")
+    # Load gender model if enabled
+    gender_net = None
+    gender_labels = ['Male', 'Female']
+    if not args.disable_gender:
+        if os.path.exists(args.gender_model) and os.path.exists(args.gender_weights):
+            print(f"Loading gender detection model from {args.gender_model}...")
+            gender_net = cv2.dnn.readNetFromCaffe(args.gender_model, args.gender_weights)
+            print("Gender model loaded successfully.")
+        else:
+            print("Warning: Gender model/weights files not found. Gender detection will be disabled.")
+
+    # 4. Setup Input Source Capture
+    input_source = args.input
+    if input_source.isdigit():
+        input_source = int(input_source)
+        is_camera = True
+    else:
+        is_camera = False
+
+    print(f"Opening input source: {input_source}...")
     cap = None
     chosen_creator = None
-    
-    # Try different backends
-    backends = [
-        ("Default", lambda: cv2.VideoCapture(args.camera_id)),
-        ("DirectShow (CAP_DSHOW)", lambda: cv2.VideoCapture(args.camera_id + cv2.CAP_DSHOW)),
-        ("MSMF (CAP_MSMF)", lambda: cv2.VideoCapture(args.camera_id + cv2.CAP_MSMF))
-    ]
-    
-    for name, creator in backends:
-        try:
-            print(f"Attempting connection via {name} backend...")
-            temp_cap = creator()
-            if temp_cap.isOpened():
-                # Test reading a frame
-                ret, frame = temp_cap.read()
-                if ret and frame is not None:
-                    cap = temp_cap
-                    chosen_creator = creator
-                    print(f"Successfully connected using {name} backend!")
-                    break
+
+    if is_camera:
+        # Try different backends for camera
+        backends = [
+            ("Default", lambda: cv2.VideoCapture(input_source)),
+            ("DirectShow (CAP_DSHOW)", lambda: cv2.VideoCapture(input_source + cv2.CAP_DSHOW)),
+            ("MSMF (CAP_MSMF)", lambda: cv2.VideoCapture(input_source + cv2.CAP_MSMF))
+        ]
+        
+        for name, creator in backends:
+            try:
+                print(f"Attempting connection via {name} backend...")
+                temp_cap = creator()
+                if temp_cap.isOpened():
+                    # Test reading a frame
+                    ret, frame = temp_cap.read()
+                    if ret and frame is not None:
+                        cap = temp_cap
+                        chosen_creator = creator
+                        print(f"Successfully connected using {name} backend!")
+                        break
+                    else:
+                        temp_cap.release()
                 else:
                     temp_cap.release()
-            else:
-                temp_cap.release()
-        except Exception as e:
-            print(f"Failed connecting via {name}: {e}")
-            
-    if cap is None:
-        print(f"\nError: Could not open camera {args.camera_id} or read frames using any standard backend.")
+            except Exception as e:
+                print(f"Failed connecting via {name}: {e}")
+    else:
+        cap = cv2.VideoCapture(input_source)
+        if cap.isOpened():
+            print(f"Successfully opened video file: {input_source}")
+
+    if cap is None or not cap.isOpened():
+        print(f"\nError: Could not open input source {args.input}.")
         print("Please check:")
-        print("1. If another application (like Zoom, Teams, Skype, or a browser) is currently using the camera.")
-        print("2. If your webcam driver is properly installed.")
-        print("3. Try changing the camera index using --camera_id, e.g., --camera_id 1.")
+        print("1. If another application is using the camera.")
+        print("2. If your video path is correct.")
+        print("3. Try changing the input/camera index.")
         return
 
-    # Set camera resolution (only if requested)
-    if args.width is not None and args.height is not None:
+    # Set camera resolution (only if camera and requested)
+    if is_camera and args.width is not None and args.height is not None:
         print(f"Attempting to set camera resolution to {args.width}x{args.height}...")
         cap.set(cv2.CAP_PROP_FRAME_WIDTH, args.width)
         cap.set(cv2.CAP_PROP_FRAME_HEIGHT, args.height)
         
-        # Verify that we can still grab frames after setting resolution
         ret, test_frame = cap.read()
         if not ret or test_frame is None:
-            print("Warning: Setting custom resolution caused frame grab failure. Re-initializing with default resolution...")
+            print("Warning: Setting custom resolution failed. Re-initializing default...")
             cap.release()
             cap = chosen_creator()
 
+    # Setup Video Writer if requested
+    writer = None
+    fps_out = cap.get(cv2.CAP_PROP_FPS)
+    if fps_out <= 0 or np.isnan(fps_out):
+        fps_out = 30.0
+
     print("\n" + "=" * 50)
-    print("            REAL-TIME CAMERA DEMO RUNNING")
+    print("            REAL-TIME JOINT DEMO RUNNING")
     print("=" * 50)
     print(" Press 'q' to Quit.")
     print(" Press 's' to Save a screen snapshot.")
@@ -195,11 +230,15 @@ def main():
     while True:
         ret, frame = cap.read()
         if not ret:
-            print("Error: Failed to grab frame.")
+            if not is_camera:
+                print("End of video file reached or failed to read frame.")
+            else:
+                print("Error: Failed to grab frame.")
             break
 
-        # Flip horizontally for natural mirror effect
-        frame = cv2.flip(frame, 1)
+        # Flip horizontally for natural mirror effect if camera
+        if is_camera:
+            frame = cv2.flip(frame, 1)
         h, w, _ = frame.shape
 
         # Convert to RGB for detector and PyTorch model
@@ -207,7 +246,6 @@ def main():
 
         # Run inference if it's the target frame
         if frame_count % args.skip_frames == 0:
-            # Detect all faces in the frame
             detections = detector.detect_all(img_rgb)
             new_faces = []
 
@@ -216,10 +254,9 @@ def main():
                 landmarks = det["landmarks"]
                 score = det["score"]
 
-                # Extract and align the face
+                # Extract and align the face for age prediction
                 aligned_crop = aligner.align(img_rgb, landmarks)
 
-                # Preprocess face crop for model
                 transformed = transform(image=aligned_crop)
                 tensor_input = transformed["image"].unsqueeze(0).to(device)
 
@@ -230,12 +267,36 @@ def main():
                     pred_class = probs.argmax().item()
                     confidence = probs[pred_class].item() * 100.0
 
+                # Classify gender
+                gender = None
+                if gender_net is not None:
+                    x1, y1, x2, y2 = box
+                    bw = x2 - x1
+                    bh = y2 - y1
+                    pad = int(0.3 * bw)
+                    x1_pad = max(0, x1 - pad)
+                    y1_pad = max(0, y1 - pad)
+                    x2_pad = min(w, x2 + pad)
+                    y2_pad = min(h, y2 + pad)
+
+                    face_crop = frame[y1_pad:y2_pad, x1_pad:x2_pad]
+                    if face_crop.size > 0:
+                        blob = cv2.dnn.blobFromImage(
+                            face_crop, 1.0, (227, 227),
+                            (78.42, 87.76, 114.89)
+                        )
+                        gender_net.setInput(blob)
+                        gender = gender_labels[gender_net.forward()[0].argmax()]
+                    else:
+                        gender = "Unknown"
+
                 new_faces.append({
                     "box": box,
                     "landmarks": landmarks,
                     "score": score,
                     "class": pred_class,
                     "confidence": confidence,
+                    "gender": gender
                 })
 
             cached_faces = new_faces
@@ -248,7 +309,6 @@ def main():
             fps_start_time = time.time()
             frame_count = 0
 
-        # Draw overlays
         # Draw status scanner text if no faces are present
         if not cached_faces:
             status_text = "SCANNING FOR FACES..."
@@ -265,28 +325,34 @@ def main():
             pred_class = face["class"]
             confidence = face["confidence"]
             landmarks = face["landmarks"]
+            gender = face.get("gender")
 
             x1, y1, x2, y2 = box
 
-            # Color by age group: green=young, yellow=middle, red=senior
-            if pred_class <= 2:        # Child / Teen / Young Adult
-                box_color = (0, 220, 80)    # Green
-            elif pred_class <= 4:      # Adult / Middle Age
-                box_color = (0, 200, 255)   # Yellow-cyan
-            elif pred_class <= 5:      # Mature
-                box_color = (0, 140, 255)   # Orange
-            else:                      # Senior / Elderly
-                box_color = (60, 60, 255)   # Red
+            # Color by age group: green=young, yellow=middle, orange=mature, red=senior
+            if pred_class <= 2:
+                box_color = (0, 220, 80)
+            elif pred_class <= 4:
+                box_color = (0, 200, 255)
+            elif pred_class <= 5:
+                box_color = (0, 140, 255)
+            else:
+                box_color = (60, 60, 255)
 
             draw_tech_box(frame, x1, y1, x2, y2, box_color, thickness=1, corner_length=15)
 
             for pt in landmarks:
                 cv2.circle(frame, (int(pt[0]), int(pt[1])), 3, neon_cyan, -1)
 
-            label = f"{class_to_label(pred_class)} {confidence:.0f}%"
-            (w_label, h_label), baseline = cv2.getTextSize(label, cv2.FONT_HERSHEY_SIMPLEX, 0.55, 2)
+            lbl_parts = []
+            if gender:
+                lbl_parts.append(gender)
+            lbl_parts.append(f"{class_to_label(pred_class)} {confidence:.0f}%")
+            label = " | ".join(lbl_parts)
 
+            (w_label, h_label), baseline = cv2.getTextSize(label, cv2.FONT_HERSHEY_SIMPLEX, 0.55, 2)
             label_y = max(y1, h_label + 15)
+
             cv2.rectangle(frame, (x1, label_y - h_label - 12), (x1 + w_label + 10, label_y), box_color, cv2.FILLED)
             cv2.putText(frame, label, (x1 + 5, label_y - 6),
                         cv2.FONT_HERSHEY_SIMPLEX, 0.55, black, 2, cv2.LINE_AA)
@@ -296,8 +362,20 @@ def main():
         cv2.putText(frame, fps_text, (20, 40),
                     cv2.FONT_HERSHEY_SIMPLEX, 0.7, white, 2, cv2.LINE_AA)
 
+        # Write frame to video if output enabled
+        if args.output_video is not None:
+            if writer is None:
+                fourcc = cv2.VideoWriter_fourcc(*'mp4v')
+                writer = cv2.VideoWriter(
+                    args.output_video,
+                    fourcc,
+                    fps_out,
+                    (frame.shape[1], frame.shape[0])
+                )
+            writer.write(frame)
+
         # Render current frame
-        cv2.imshow("Age Estimation - Real-Time Camera", frame)
+        cv2.imshow("Age & Gender Estimation", frame)
 
         # Key listener
         key = cv2.waitKey(1) & 0xFF
@@ -310,6 +388,8 @@ def main():
             print(f"Saved snapshot to {screenshot_fn}")
 
     # Release resources
+    if writer is not None:
+        writer.release()
     cap.release()
     cv2.destroyAllWindows()
 

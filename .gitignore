@@ -34,3 +34,10 @@ reports/predictions.csv
 Thumbs.db
 desktop.ini
 *.log
+
+# Temporary prediction outputs
+output_prediction.jpg
+aligned_face_input.jpg
+
+# Large model weights
+*.caffemodel

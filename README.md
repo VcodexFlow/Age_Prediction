@@ -85,13 +85,22 @@ pip install -r requirements.txt
 ```
 
 ### 2. Download Pre-trained Weights
-Since the model weight files are too large for Git, the pre-trained classification weights are hosted as a release asset. 
-* Download [best_model.pth](https://github.com/VcodexFlow/Age_Prediction/releases/download/v1.0.0/best_model.pth) from the **GitHub Releases** page.
-* Create the checkpoints folder locally and place the downloaded file inside it:
-```bash
-mkdir -p checkpoints/stage2_classification
-# Move the downloaded best_model.pth to checkpoints/stage2_classification/best_model.pth
-```
+Since the model weight files are too large for Git, the pre-trained weights are hosted as release assets:
+
+1. **Age Estimation Weights (`best_model.pth`)**:
+   * Download [best_model.pth](https://github.com/VcodexFlow/Age_Prediction/releases/download/v1.0.0/best_model.pth) from the **GitHub Releases** page.
+   * Create the directory structure and place the file inside it:
+     ```bash
+     mkdir -p checkpoints/stage2_classification
+     # Place best_model.pth inside checkpoints/stage2_classification/
+     ```
+
+2. **Gender Detection Weights (`gender_net.caffemodel`)**:
+   * Download [gender_net.caffemodel](https://github.com/VcodexFlow/Age_Prediction/releases/download/v1.0.0/gender_net.caffemodel) from your **GitHub Releases** assets page (once uploaded).
+   * Place the weights inside the `Gender_Detection/` directory next to `gender_deploy.prototxt`:
+     ```bash
+     # Place gender_net.caffemodel inside Gender_Detection/
+     ```
 
 ### 3. Prepare datasets
 Before training, place the dataset inside a directory (e.g. `data/utkface_aligned_cropped/`). You can optionally run the preprocessing script offline to pre-align and crop faces to accelerate training speeds up to 10x:
@@ -125,16 +134,28 @@ python -m age_model.evaluate --config age_model/configs/stage2_utkface.yaml --ch
 ```
 
 ### Single Image Inference
-Predict the age group of a single person from an image:
+Predict both age group and gender for all detected faces in an image:
 ```bash
 python -m age_model.predict --image path/to/photo.jpg --checkpoint checkpoints/stage2_classification/best_model.pth
 ```
+* **Options**:
+  - `--output_image`: Path to save the annotated output image with visual bounding boxes (default: `output_prediction.jpg`).
+  - `--gender_model`: Path to Caffe prototxt file (default: `Gender_Detection/gender_deploy.prototxt`).
+  - `--gender_weights`: Path to Caffe weights file (default: `Gender_Detection/gender_net.caffemodel`).
+  - `--disable_gender`: Run only age prediction.
 
-### Real-Time Video Stream
-Run the live webcam classification stream:
+### Real-Time Camera & Video Stream
+Run joint age and gender estimation on a live webcam feed or a video file:
 ```bash
-python -m age_model.predict_camera --camera_id 0 --checkpoint checkpoints/stage2_classification/best_model.pth
+# Using live webcam feed (camera index 0)
+python -m age_model.predict_camera --input 0 --checkpoint checkpoints/stage2_classification/best_model.pth
+
+# Using a video file
+python -m age_model.predict_camera --input path/to/video.mp4 --checkpoint checkpoints/stage2_classification/best_model.pth
 ```
+* **Options**:
+  - `--output_video`: Optional path to record and save the processed stream (e.g. `output_video.mp4`).
+  - `--disable_gender`: Run only age prediction.
 * **Hotkeys**:
-  * Press `s` to save a camera snapshot image to your current folder.
-  * Press `q` to close the webcam viewer.
+  - Press `s` to save a frame snapshot to your current folder.
+  - Press `q` to close the viewer.
