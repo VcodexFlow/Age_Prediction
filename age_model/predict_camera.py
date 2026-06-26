@@ -35,6 +35,8 @@ def parse_args():
     parser.add_argument("--disable_gender", action="store_true", help="Disable gender prediction.")
     parser.add_argument("--output_video", type=str, default=None,
                         help="Path to save the annotated output video file (optional).")
+    parser.add_argument("--fps", type=float, default=None,
+                        help="Manual override for the output video frame rate (FPS). If not specified, it is read automatically.")
     return parser.parse_args()
 
 
@@ -205,9 +207,15 @@ def main():
 
     # Setup Video Writer if requested
     writer = None
-    fps_out = cap.get(cv2.CAP_PROP_FPS)
-    if fps_out <= 0 or np.isnan(fps_out):
-        fps_out = 30.0
+    if args.fps is not None:
+        fps_out = args.fps
+        print(f"Using manually specified frame rate: {fps_out} FPS")
+    else:
+        fps_out = cap.get(cv2.CAP_PROP_FPS)
+        print(f"Automatically detected video frame rate: {fps_out} FPS")
+        if fps_out <= 0 or np.isnan(fps_out):
+            fps_out = 30.0
+            print(f"Warning: Could not detect valid frame rate. Falling back to {fps_out} FPS")
 
     print("\n" + "=" * 50)
     print("            REAL-TIME JOINT DEMO RUNNING")
