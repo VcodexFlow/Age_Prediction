@@ -88,9 +88,16 @@ def main():
     img_bytes = np.fromfile(args.image, dtype=np.uint8)
     img = cv2.imdecode(img_bytes, cv2.IMREAD_COLOR)
     if img is None:
-        raise ValueError(f"Failed to decode image at {args.image}")
-
-    img_rgb = cv2.cvtColor(img, cv2.COLOR_BGR2RGB)
+        try:
+            from PIL import Image
+            pil_img = Image.open(args.image).convert("RGB")
+            img_rgb = np.array(pil_img)
+            img = cv2.cvtColor(img_rgb, cv2.COLOR_RGB2BGR)
+            print("Successfully decoded image using Pillow fallback.")
+        except Exception as e:
+            raise ValueError(f"Failed to decode image at {args.image} using OpenCV and Pillow: {e}")
+    else:
+        img_rgb = cv2.cvtColor(img, cv2.COLOR_BGR2RGB)
 
     # Load gender model if enabled
     gender_net = None
