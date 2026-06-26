@@ -36,8 +36,11 @@ desktop.ini
 *.log
 
 # Temporary prediction outputs
-output_prediction.jpg
-aligned_face_input.jpg
+output_prediction.png
+aligned_face_input.png
+camera_snapshot_*.png
+outputs/
+openh264-1.8.0-win64.dll
 
 # Large model weights
 *.caffemodel

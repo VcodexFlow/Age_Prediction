@@ -347,7 +347,7 @@ def main():
             lbl_parts = []
             if gender:
                 lbl_parts.append(gender)
-            lbl_parts.append(f"{class_to_label(pred_class)} {confidence:.0f}%")
+            lbl_parts.append(f"{class_to_label(pred_class)}")
             label = " | ".join(lbl_parts)
 
             (w_label, h_label), baseline = cv2.getTextSize(label, cv2.FONT_HERSHEY_SIMPLEX, 0.55, 2)
@@ -365,6 +365,10 @@ def main():
         # Write frame to video if output enabled
         if args.output_video is not None:
             if writer is None:
+                # Ensure output directory exists
+                out_dir = os.path.dirname(args.output_video)
+                if out_dir:
+                    os.makedirs(out_dir, exist_ok=True)
                 fourcc = cv2.VideoWriter_fourcc(*'avc1')
                 writer = cv2.VideoWriter(
                     args.output_video,
