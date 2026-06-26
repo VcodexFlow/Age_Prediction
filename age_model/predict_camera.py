@@ -365,7 +365,7 @@ def main():
         # Write frame to video if output enabled
         if args.output_video is not None:
             if writer is None:
-                fourcc = cv2.VideoWriter_fourcc(*'mp4v')
+                fourcc = cv2.VideoWriter_fourcc(*'avc1')
                 writer = cv2.VideoWriter(
                     args.output_video,
                     fourcc,
@@ -383,7 +383,7 @@ def main():
             print("Exiting real-time demo.")
             break
         elif key == ord('s'):
-            screenshot_fn = f"camera_snapshot_{int(time.time())}.jpg"
+            screenshot_fn = f"camera_snapshot_{int(time.time())}.png"
             cv2.imwrite(screenshot_fn, frame)
             print(f"Saved snapshot to {screenshot_fn}")
 

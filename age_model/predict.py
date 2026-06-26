@@ -19,14 +19,14 @@ def parse_args():
                         help="Path to YAML configuration file.")
     parser.add_argument("--checkpoint", type=str, default="checkpoints/stage2_classification/best_model.pth",
                         help="Path to trained checkpoint file (.pth).")
-    parser.add_argument("--output_crop", type=str, default="aligned_face_input.jpg",
+    parser.add_argument("--output_crop", type=str, default="aligned_face_input.png",
                         help="Path to save the last aligned face crop seen by the model.")
     parser.add_argument("--gender_model", type=str, default="Gender_Detection/gender_deploy.prototxt",
                         help="Path to gender Caffe prototxt file.")
     parser.add_argument("--gender_weights", type=str, default="Gender_Detection/gender_net.caffemodel",
                         help="Path to gender Caffe weights file.")
     parser.add_argument("--disable_gender", action="store_true", help="Disable gender prediction.")
-    parser.add_argument("--output_image", type=str, default="output_prediction.jpg",
+    parser.add_argument("--output_image", type=str, default="output_prediction.png",
                         help="Path to save the annotated output image with bounding boxes.")
     return parser.parse_args()
 
